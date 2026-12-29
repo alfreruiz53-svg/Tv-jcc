@@ -5,24 +5,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Descomprimir proyecto si viene en zip
+
+      - name: Descomprimir y localizar proyecto
         run: |
-          if [ -f iptv-full-app.zip ]; then
-            rm -rf temp_unzip; mkdir temp_unzip
-            unzip -o iptv-full-app.zip -d temp_unzip
-            PROJ=$(find temp_unzip -name "settings.gradle.kts" | head -1 | xargs dirname)
-            cp -r "$PROJ"/. .
-            rm -rf temp_unzip
-          fi
           ls -la
+          ZIP=$(ls *.zip | head -1)
+          echo "Zip encontrado: $ZIP"
+          rm -rf temp_unzip
+          mkdir temp_unzip
+          unzip -o "$ZIP" -d temp_unzip
+          PROJ=$(find temp_unzip -name "settings.gradle.kts" | head -1 | xargs dirname)
+          echo "PROJECT_DIR=$PROJ" >> $GITHUB_ENV
+          echo "Proyecto en: $PROJ"
+          ls -la "$PROJ"
+
       - uses: actions/setup-java@v4
-        with: {distribution: 'temurin', java-version: '17'}
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
       - name: Aceptar licencias Android
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
       - name: Build Debug APK
         uses: gradle/gradle-build-action@v3
-        with: {gradle-version: 8.5, arguments: assembleDebug --stacktrace}
+        with:
+          gradle-version: 8.5
+          build-root-directory: ${{ env.PROJECT_DIR }}
+          arguments: assembleDebug --stacktrace
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
-        with: {name: iptv-player-debug, path: app/build/outputs/apk/debug/app-debug.apk}
+        with:
+          name: iptv-player-debug
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
